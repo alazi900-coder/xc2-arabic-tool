@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0e1a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>أداة تعريب XC2</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <!-- App Shell -->
+  <div id="app">
+    <!-- Top Nav -->
+    <nav id="topNav" class="top-nav">
+      <div class="nav-right">
+        <button class="nav-logo" onclick="showView('home')">
+          <span class="logo-icon">⚔</span>
+          <span class="logo-text">XC2 عربي</span>
+        </button>
+      </div>
+      <div class="nav-center">
+        <div class="progress-pill" id="progressPill" style="display:none">
+          <div class="progress-fill" id="progressFill"></div>
+          <span class="progress-text" id="progressText">0%</span>
+        </div>
+      </div>
+      <div class="nav-left">
+        <button class="nav-btn" onclick="toggleTheme()" title="تبديل المظهر">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="nav-btn" onclick="showView('settings')" title="الإعدادات">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Views Container -->
+    <main id="viewContainer">
+
+      <!-- HOME VIEW -->
+      <section id="homeView" class="view active">
+        <div class="hero">
+          <div class="hero-bg"></div>
+          <div class="hero-content">
+            <div class="hero-badge">Xenoblade Chronicles 2</div>
+            <h1 class="hero-title">أداة التعريب <span class="gradient-text">الاحترافية</span></h1>
+            <p class="hero-desc">فك ملفات BDAT — ترجمة — إعادة بناء بنفس التشفير</p>
+            <div class="hero-actions">
+              <label class="btn btn-primary btn-lg" for="fileInput">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                تحميل ملفات BDAT
+              </label>
+              <button class="btn btn-glass btn-lg" onclick="loadSampleData()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                تجربة بيانات تجريبية
+              </button>
+            </div>
+            <input type="file" id="fileInput" multiple accept=".bdat" onchange="handleFiles(event)" hidden>
+          </div>
+        </div>
+
+        <!-- Workflow Steps -->
+        <div class="workflow-section">
+          <div class="workflow-grid">
+            <div class="workflow-card">
+              <div class="wf-num">1</div>
+              <div class="wf-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></div>
+              <h3>فك وتحليل</h3>
+              <p>فك تشفير ملفات BDAT الثنائية واستخراج جميع النصوص والجداول</p>
+            </div>
+            <div class="workflow-card">
+              <div class="wf-num">2</div>
+              <div class="wf-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+              <h3>ترجمة وتحرير</h3>
+              <p>ترجمة يدوية أو بالذكاء الاصطناعي مع قاموس مصطلحات متكامل</p>
+            </div>
+            <div class="workflow-card">
+              <div class="wf-num">3</div>
+              <div class="wf-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+              <h3>تدقيق ومراجعة</h3>
+              <p>فحص جودة الترجمة وتحقق من المتغيرات والأطوال والاتساق</p>
+            </div>
+            <div class="workflow-card wf-highlight">
+              <div class="wf-num">4</div>
+              <div class="wf-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
+              <h3>بناء وتصدير</h3>
+              <p>إعادة بناء ملفات BDAT بنفس الصيغة الثنائية والتشفير — جاهزة للعبة</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Features -->
+        <div class="features-section">
+          <h2 class="section-title">المميزات</h2>
+          <div class="features-grid">
+            <div class="feature-card">
+              <div class="feat-icon feat-blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+              <h4>محلل BDAT كامل</h4>
+              <p>يدعم Legacy format مع فك/إعادة التشفير XOR</p>
+            </div>
+            <div class="feature-card">
+              <div class="feat-icon feat-purple"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
+              <h4>ترجمة ذكية</h4>
+              <p>ترجمة آلية مع تطبيق القاموس وذاكرة الترجمة</p>
+            </div>
+            <div class="feature-card">
+              <div class="feat-icon feat-green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/><path d="m15 5 3 3"/></svg></div>
+              <h4>محرر متقدم</h4>
+              <p>عرض جنباً إلى جنب مع عداد أحرف وحالات ترجمة</p>
+            </div>
+            <div class="feature-card">
+              <div class="feat-icon feat-amber"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></div>
+              <h4>قاموس XC2</h4>
+              <p>أكثر من 150 مصطلح جاهز — شخصيات وأماكن ومصطلحات</p>
+            </div>
+            <div class="feature-card">
+              <div class="feat-icon feat-rose"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></div>
+              <h4>بحث واستبدال</h4>
+              <p>بحث بالنص العادي أو التعبيرات النمطية في كل الجداول</p>
+            </div>
+            <div class="feature-card">
+              <div class="feat-icon feat-cyan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+              <h4>تدقيق الجودة</h4>
+              <p>5 فحوصات: الأطوال، المتغيرات، التكرارات، القاموس، الفراغات</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- EDITOR VIEW -->
+      <section id="editorView" class="view">
+        <!-- Mobile Tab Bar (visible on mobile) -->
+        <div class="mobile-tabs" id="mobileTabs">
+          <button class="mtab active" data-tab="editor" onclick="switchTab('editor')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span>المحرر</span>
+          </button>
+          <button class="mtab" data-tab="tables" onclick="switchTab('tables')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+            <span>الجداول</span>
+          </button>
+          <button class="mtab" data-tab="tools" onclick="switchTab('tools')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            <span>الأدوات</span>
+          </button>
+          <button class="mtab" data-tab="stats" onclick="switchTab('stats')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>الإحصائيات</span>
+          </button>
+        </div>
+
+        <div class="editor-layout">
+          <!-- Sidebar (desktop) / Panel (mobile) -->
+          <aside id="sidePanel" class="side-panel">
+            <!-- Tables List -->
+            <div class="panel-section" id="tablesPanel">
+              <div class="panel-header">
+                <h3>الجداول</h3>
+                <span class="badge" id="tableCountBadge">0</span>
+              </div>
+              <input type="text" class="search-input" id="tableSearch" placeholder="بحث في الجداول..." oninput="filterTableList()">
+              <div class="table-list" id="tableList"></div>
+            </div>
+
+            <!-- Stats -->
+            <div class="panel-section" id="statsPanel">
+              <div class="panel-header"><h3>الإحصائيات</h3></div>
+              <div class="stats-grid">
+                <div class="stat-card stat-total"><div class="stat-val" id="statTotal">0</div><div class="stat-lbl">إجمالي</div></div>
+                <div class="stat-card stat-done"><div class="stat-val" id="statDone">0</div><div class="stat-lbl">مترجم</div></div>
+                <div class="stat-card stat-review"><div class="stat-val" id="statReview">0</div><div class="stat-lbl">مراجعة</div></div>
+                <div class="stat-card stat-pending"><div class="stat-val" id="statPending">0</div><div class="stat-lbl">متبقي</div></div>
+              </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="panel-section">
+              <div class="panel-header"><h3>إجراءات سريعة</h3></div>
+              <div class="quick-actions">
+                <label class="btn btn-sm btn-outline" for="fileInput2">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  إضافة ملفات
+                </label>
+                <input type="file" id="fileInput2" multiple accept=".bdat" onchange="handleFiles(event)" hidden>
+                <button class="btn btn-sm btn-outline" onclick="saveProject()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                  حفظ
+                </button>
+                <button class="btn btn-sm btn-outline" onclick="loadProject()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  تحميل
+                </button>
+                <button class="btn btn-sm btn-primary" onclick="showExportDialog()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  تصدير
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Main Editor Area -->
+          <div class="editor-main">
+            <!-- Editor Toolbar -->
+            <div class="editor-toolbar">
+              <div class="toolbar-right">
+                <span class="table-name" id="currentTableName">اختر جدولاً</span>
+                <span class="entry-count" id="entryCount"></span>
+              </div>
+              <div class="toolbar-center">
+                <input type="text" class="toolbar-search" id="textSearch" placeholder="بحث في النصوص..." oninput="applyFilters()">
+                <select class="toolbar-select" id="statusFilter" onchange="applyFilters()">
+                  <option value="all">الكل</option>
+                  <option value="untranslated">⬜ غير مترجم</option>
+                  <option value="translated">مترجم</option>
+                  <option value="review">مراجعة</option>
+                  <option value="approved">معتمد</option>
+                  <option value="has-tags">🔧 يحتوي وسوم</option>
+                  <option value="has-newlines">↵ يحتوي أسطر</option>
+                </select>
+                <select class="toolbar-select" id="columnFilter" onchange="applyFilters()">
+                  <option value="all">كل الأعمدة</option>
+                </select>
+              </div>
+              <div class="toolbar-left">
+                <button class="btn btn-sm btn-accent" onclick="aiTranslateAll()" title="ترجمة تلقائية">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                  <span class="hide-mobile">ترجمة الكل</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Editor Content -->
+            <div class="editor-entries" id="editorEntries">
+              <div class="empty-state" id="emptyState">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <p>اختر جدولاً من القائمة أو حمّل ملفات BDAT</p>
+              </div>
+            </div>
+
+            <!-- Pagination -->
+            <div class="pagination" id="pagination"></div>
+          </div>
+        </div>
+
+        <!-- Tools Panel (slides in on mobile) -->
+        <div class="tools-overlay" id="toolsOverlay">
+          <div class="tools-panel" id="toolsPanel">
+            <div class="tools-header">
+              <h3>الأدوات</h3>
+              <button class="close-btn" onclick="switchTab('editor')">×</button>
+            </div>
+            <div class="tools-tabs">
+              <button class="tool-tab active" onclick="selectTool('glossary')">القاموس</button>
+              <button class="tool-tab" onclick="selectTool('memory')">ذاكرة الترجمة</button>
+              <button class="tool-tab" onclick="selectTool('search')">بحث واستبدال</button>
+              <button class="tool-tab" onclick="selectTool('validate')">التدقيق</button>
+            </div>
+
+            <!-- Glossary Tool -->
+            <div class="tool-content active" id="toolGlossary">
+              <div class="glossary-actions">
+                <button class="btn btn-sm btn-outline" onclick="loadDefaultGlossary()">تحميل قاموس XC2</button>
+                <button class="btn btn-sm btn-outline" onclick="exportGlossary()">تصدير</button>
+                <label class="btn btn-sm btn-outline" for="glossaryImport">استيراد</label>
+                <input type="file" id="glossaryImport" accept=".json" onchange="importGlossary(event)" hidden>
+              </div>
+              <div class="glossary-add">
+                <input type="text" id="glossaryEN" placeholder="English term" class="input-field">
+                <input type="text" id="glossaryAR" placeholder="المصطلح بالعربية" class="input-field" dir="rtl">
+                <select id="glossaryCategory" class="input-field">
+                  <option value="character">شخصية</option>
+                  <option value="location">مكان</option>
+                  <option value="item">عنصر</option>
+                  <option value="skill">مهارة</option>
+                  <option value="enemy">عدو</option>
+                  <option value="ui">واجهة</option>
+                  <option value="story">قصة</option>
+                  <option value="other">أخرى</option>
+                </select>
+                <button class="btn btn-sm btn-primary" onclick="addGlossaryEntry()">إضافة</button>
+              </div>
+              <div class="glossary-filter">
+                <input type="text" class="search-input" id="glossarySearch" placeholder="بحث في القاموس..." oninput="filterGlossary()">
+              </div>
+              <div class="glossary-list" id="glossaryList"></div>
+              <div class="glossary-count" id="glossaryCount">0 مصطلح</div>
+            </div>
+
+            <!-- Translation Memory -->
+            <div class="tool-content" id="toolMemory">
+              <div class="memory-info">
+                <p>ذاكرة الترجمة تحفظ ترجماتك السابقة وتقترح ترجمات مشابهة تلقائياً.</p>
+                <div class="memory-stats">
+                  <span>عدد الإدخالات: <strong id="memoryCount">0</strong></span>
+                  <button class="btn btn-sm btn-outline" onclick="clearMemory()">مسح الذاكرة</button>
+                </div>
+              </div>
+              <div class="memory-matches" id="memoryMatches">
+                <p class="text-muted">اختر نصاً في المحرر لرؤية الاقتراحات</p>
+              </div>
+            </div>
+
+            <!-- Search & Replace -->
+            <div class="tool-content" id="toolSearch">
+              <div class="search-form">
+                <input type="text" class="input-field" id="searchQuery" placeholder="نص البحث...">
+                <input type="text" class="input-field" id="replaceQuery" placeholder="الاستبدال بـ...">
+                <div class="search-options">
+                  <label class="checkbox-label"><input type="checkbox" id="searchRegex"> تعبير نمطي</label>
+                  <label class="checkbox-label"><input type="checkbox" id="searchCase"> حساس لحالة الحرف</label>
+                  <select class="input-field" id="searchTarget">
+                    <option value="original">النص الأصلي</option>
+                    <option value="translation">الترجمة</option>
+                    <option value="both">الاثنين</option>
+                  </select>
+                </div>
+                <div class="search-actions">
+                  <button class="btn btn-sm btn-primary" onclick="performSearch()">بحث</button>
+                  <button class="btn btn-sm btn-outline" onclick="performReplace()">استبدال الكل</button>
+                </div>
+              </div>
+              <div class="search-results" id="searchResults"></div>
+            </div>
+
+            <!-- Validation -->
+            <div class="tool-content" id="toolValidate">
+              <div class="validate-checks">
+                <label class="checkbox-label"><input type="checkbox" id="checkLength" checked> فحص الأطوال</label>
+                <label class="checkbox-label"><input type="checkbox" id="checkVars" checked> فحص المتغيرات</label>
+                <label class="checkbox-label"><input type="checkbox" id="checkEmpty" checked> فحص الفراغات</label>
+                <label class="checkbox-label"><input type="checkbox" id="checkGlossary" checked> فحص القاموس</label>
+                <label class="checkbox-label"><input type="checkbox" id="checkDuplicates" checked> فحص التكرارات</label>
+              </div>
+              <button class="btn btn-primary" onclick="runValidation()" style="width:100%">تشغيل التدقيق</button>
+              <div class="validate-results" id="validateResults"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS VIEW -->
+      <section id="settingsView" class="view">
+        <div class="settings-page">
+          <h2>الإعدادات</h2>
+          <div class="settings-group">
+            <h3>الترجمة الآلية</h3>
+            <div class="setting-row">
+              <label>مزود الترجمة</label>
+              <select class="input-field" id="aiProvider">
+                <option value="mymemory">MyMemory (مجاني)</option>
+                <option value="libre">LibreTranslate (مجاني)</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label>تأخير بين الطلبات (مللي ثانية)</label>
+              <input type="number" class="input-field" id="aiDelay" value="1200" min="500" max="5000">
+            </div>
+          </div>
+          <div class="settings-group">
+            <h3>المحرر</h3>
+            <div class="setting-row">
+              <label>عدد الصفوف في الصفحة</label>
+              <input type="number" class="input-field" id="pageSize" value="50" min="10" max="200">
+            </div>
+            <div class="setting-row">
+              <label>حفظ تلقائي</label>
+              <label class="toggle"><input type="checkbox" id="autoSave" checked><span class="toggle-slider"></span></label>
+            </div>
+          </div>
+          <div class="settings-group">
+            <h3>معلومات</h3>
+            <p class="text-muted">أداة تعريب Xenoblade Chronicles 2 — الإصدار 2.0</p>
+            <p class="text-muted">تدعم ملفات BDAT بصيغة Legacy (little-endian) مع التشفير XOR</p>
+          </div>
+          <button class="btn btn-outline" onclick="showView('home')" style="margin-top:16px">رجوع للرئيسية</button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Modal Overlay -->
+    <div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+      <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <h3 id="modalTitle"></h3>
+          <button class="close-btn" onclick="closeModal()">×</button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+      </div>
+    </div>
+
+    <!-- Drag Overlay -->
+    <div class="drag-overlay" id="dragOverlay">
+      <div class="drag-content">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <p>أسقط ملفات BDAT هنا</p>
+      </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="loading-content">
+        <div class="loading-spinner"></div>
+        <p class="loading-text" id="loadingText">جاري تحليل الملفات...</p>
+        <p class="loading-sub" id="loadingSub"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="bdat-parser.js"></script>
+  <script src="translator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
