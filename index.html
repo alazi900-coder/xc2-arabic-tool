@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="app.css?v=8">
 </head>
 <body>
   <!-- App Shell -->
@@ -153,6 +153,10 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
             <span>الإحصائيات</span>
           </button>
+          <button class="mtab mtab-export" onclick="showExportDialog()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>تصدير</span>
+          </button>
         </div>
 
         <div class="editor-layout">
@@ -231,6 +235,11 @@
                 <button class="btn btn-sm btn-accent" onclick="aiTranslateAll()" title="ترجمة تلقائية">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
                   <span class="hide-mobile">ترجمة الكل</span>
+                </button>
+                <span class="provider-badge" id="providerBadge" onclick="showView('settings')" title="اضغط لتغيير محرك الترجمة">Google</span>
+                <button class="btn btn-sm btn-primary" onclick="showExportDialog()" title="تصدير واستيراد JSON">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  تصدير/استيراد
                 </button>
               </div>
             </div>
@@ -349,17 +358,50 @@
         <div class="settings-page">
           <h2>الإعدادات</h2>
           <div class="settings-group">
-            <h3>الترجمة الآلية</h3>
+            <h3>محرك الترجمة</h3>
             <div class="setting-row">
               <label>مزود الترجمة</label>
-              <select class="input-field" id="aiProvider">
-                <option value="mymemory">MyMemory (مجاني)</option>
-                <option value="libre">LibreTranslate (مجاني)</option>
+              <select class="input-field" id="aiProvider" onchange="onProviderChange()">
+                <option value="google">Google Translate (مجاني — جودة عالية)</option>
+                <option value="mymemory">MyMemory (مجاني — ذاكرة عالمية)</option>
+                <option value="libre">LibreTranslate (مجاني — مفتوح المصدر)</option>
+                <option value="lingva">Lingva Translate (مجاني — بديل Google)</option>
+                <option value="openai">OpenAI / GPT (مفتاح API — أفضل جودة)</option>
+                <option value="custom">API مخصص (متوافق مع OpenAI)</option>
               </select>
+            </div>
+            <div id="apiKeySection" style="display:none">
+              <div class="setting-row">
+                <label>مفتاح API</label>
+                <input type="password" class="input-field" id="customApiKey" placeholder="sk-..." oninput="saveSettings()">
+              </div>
+              <div class="setting-row">
+                <label>رابط API (اختياري)</label>
+                <input type="text" class="input-field" id="customApiUrl" placeholder="https://api.openai.com/v1/chat/completions" oninput="saveSettings()">
+              </div>
+              <div class="setting-row">
+                <label>الموديل</label>
+                <input type="text" class="input-field" id="customApiModel" placeholder="gpt-4o-mini" oninput="saveSettings()">
+              </div>
             </div>
             <div class="setting-row">
               <label>تأخير بين الطلبات (مللي ثانية)</label>
-              <input type="number" class="input-field" id="aiDelay" value="1200" min="500" max="5000">
+              <input type="number" class="input-field" id="aiDelay" value="600" min="100" max="5000">
+            </div>
+          </div>
+          <div class="settings-group">
+            <h3>جودة الترجمة</h3>
+            <div class="setting-row">
+              <label>حفظ وسوم اللعبة [XENO:...] أثناء الترجمة</label>
+              <label class="toggle"><input type="checkbox" id="preserveTags" checked onchange="saveSettings()"><span class="toggle-slider"></span></label>
+            </div>
+            <div class="setting-row">
+              <label>تطبيق القاموس تلقائياً على الترجمة</label>
+              <label class="toggle"><input type="checkbox" id="autoGlossary" checked onchange="saveSettings()"><span class="toggle-slider"></span></label>
+            </div>
+            <div class="setting-row">
+              <label>عدد محاولات الإعادة عند الفشل</label>
+              <input type="number" class="input-field" id="retryCount" value="2" min="0" max="5" oninput="saveSettings()">
             </div>
           </div>
           <div class="settings-group">
@@ -375,10 +417,11 @@
           </div>
           <div class="settings-group">
             <h3>معلومات</h3>
-            <p class="text-muted">أداة تعريب Xenoblade Chronicles 2 — الإصدار 2.0</p>
+            <p class="text-muted">أداة تعريب Xenoblade Chronicles 2 — الإصدار 3.0</p>
             <p class="text-muted">تدعم ملفات BDAT بصيغة Legacy (little-endian) مع التشفير XOR</p>
+            <p class="text-muted">6 محركات ترجمة · قاموس · ذاكرة ترجمة · تدقيق جودة</p>
           </div>
-          <button class="btn btn-outline" onclick="showView('home')" style="margin-top:16px">رجوع للرئيسية</button>
+          <button class="btn btn-outline" onclick="goBackFromSettings()" style="margin-top:16px">رجوع</button>
         </div>
       </section>
 
@@ -416,8 +459,8 @@
     </div>
   </div>
 
-  <script src="bdat-parser.js"></script>
-  <script src="translator.js"></script>
-  <script src="app.js"></script>
+  <script src="bdat-parser.js?v=8"></script>
+  <script src="translator.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

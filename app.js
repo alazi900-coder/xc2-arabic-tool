@@ -23,13 +23,11 @@ let isTranslating = false;
 
 document.addEventListener('DOMContentLoaded', () => {
   // Load settings
+  loadSettingsUI();
   try {
     const saved = localStorage.getItem('xc2_settings');
     if (saved) {
       const s = JSON.parse(saved);
-      if (s.pageSize) { pageSize = s.pageSize; document.getElementById('pageSize').value = pageSize; }
-      if (s.aiProvider) { translator.aiProvider = s.aiProvider; document.getElementById('aiProvider').value = s.aiProvider; }
-      if (s.aiDelay) { translator.aiDelay = s.aiDelay; document.getElementById('aiDelay').value = s.aiDelay; }
       if (s.theme === 'light') toggleTheme();
     }
   } catch {}
@@ -48,8 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Settings listeners
-  document.getElementById('aiProvider').addEventListener('change', e => { translator.aiProvider = e.target.value; saveSettings(); });
-  document.getElementById('aiDelay').addEventListener('change', e => { translator.aiDelay = parseInt(e.target.value) || 1200; saveSettings(); });
+  document.getElementById('aiDelay').addEventListener('change', e => { translator.aiDelay = parseInt(e.target.value) || 600; saveSettings(); });
   document.getElementById('pageSize').addEventListener('change', e => { pageSize = parseInt(e.target.value) || 50; saveSettings(); renderEntries(); });
 
   renderGlossary();
@@ -60,10 +57,20 @@ document.addEventListener('DOMContentLoaded', () => {
 //  VIEW MANAGEMENT
 // ══════════════════════════════════════════
 
+let previousView = 'home';
 function showView(name) {
+  const current = document.querySelector('.view.active');
+  if (current) {
+    const curId = current.id.replace('View', '');
+    if (curId !== name && curId !== 'settings') previousView = curId;
+  }
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const el = document.getElementById(name + 'View');
   if (el) el.classList.add('active');
+}
+
+function goBackFromSettings() {
+  showView(previousView || 'editor');
 }
 
 function switchTab(tab) {
@@ -256,13 +263,74 @@ function buildTableList() {
   const list = document.getElementById('tableList');
   list.innerHTML = '';
 
+  // Group tables by prefix
+  const groups = {};
+  const groupLabels = {
+    '01': 'الفصل 1', '02': 'الفصل 2', '03': 'الفصل 3', '04': 'الفصل 4',
+    '05': 'الفصل 5', '06': 'الفصل 6', '07': 'الفصل 7', '08': 'الفصل 8',
+    '09': 'الفصل 9', '10': 'الفصل 10', '11': 'الفصل 11', '12': 'الفصل 12',
+    '13': 'الفصل 13', '14': 'الفصل 14', '15': 'الفصل 15', '16': 'الفصل 16',
+    '17': 'الفصل 17', '19': 'الفصل 19', '20': 'الفصل 20', '21': 'الفصل 21',
+    '23': 'الفصل 23', '24': 'الفصل 24', '25': 'الفصل 25', '26': 'الفصل 26',
+    '50': 'إضافي',
+    'add': 'محادثات إضافية',
+    'qst': 'مهمات جانبية',
+    'vs': 'مشاهد صوتية'
+  };
+
   for (const name of names) {
-    const count = allEntries.filter(e => e.table === name).length;
-    const el = document.createElement('div');
-    el.className = 'table-item' + (currentTable === name ? ' active' : '');
-    el.innerHTML = `<span class="table-name-text">${name}</span><span class="table-count">${count}</span>`;
-    el.onclick = () => selectTable(name);
-    list.appendChild(el);
+    let prefix = '';
+    if (name.startsWith('add')) prefix = 'add';
+    else if (name.startsWith('qst')) prefix = 'qst';
+    else if (name.startsWith('vs')) prefix = 'vs';
+    else {
+      const m = name.match(/^(\d{2})/);
+      prefix = m ? m[1] : 'other';
+    }
+    if (!groups[prefix]) groups[prefix] = [];
+    groups[prefix].push(name);
+  }
+
+  // Render grouped tables
+  const sortedPrefixes = Object.keys(groups).sort((a, b) => {
+    const order = ['01','02','03','04','05','06','07','08','09','10','11','12','13','14','15','16','17','19','20','21','23','24','25','26','50','add','qst','vs','other'];
+    return order.indexOf(a) - order.indexOf(b);
+  });
+
+  for (const prefix of sortedPrefixes) {
+    const tableNames = groups[prefix];
+    const groupCount = tableNames.reduce((sum, n) => sum + allEntries.filter(e => e.table === n).length, 0);
+    const label = groupLabels[prefix] || prefix;
+
+    // Group header (collapsible)
+    const groupEl = document.createElement('div');
+    groupEl.className = 'table-group';
+    groupEl.innerHTML = `
+      <div class="table-group-header" onclick="toggleTableGroup(this)">
+        <span class="group-arrow">▶</span>
+        <span class="group-label">${label}</span>
+        <span class="group-info">${tableNames.length} جدول · ${groupCount} نص</span>
+      </div>
+      <div class="table-group-items" style="display:none"></div>
+    `;
+    const itemsContainer = groupEl.querySelector('.table-group-items');
+
+    for (const name of tableNames) {
+      const count = allEntries.filter(e => e.table === name).length;
+      const el = document.createElement('div');
+      el.className = 'table-item' + (currentTable === name ? ' active' : '');
+      el.innerHTML = `<span class="table-name-text">${name}</span><span class="table-count">${count}</span>`;
+      el.onclick = (ev) => { ev.stopPropagation(); selectTable(name); };
+      itemsContainer.appendChild(el);
+    }
+
+    // Auto-expand group containing current table
+    if (currentTable && tableNames.includes(currentTable)) {
+      itemsContainer.style.display = '';
+      groupEl.querySelector('.group-arrow').textContent = '▼';
+    }
+
+    list.appendChild(groupEl);
   }
 
   document.getElementById('tableCountBadge').textContent = names.length;
@@ -271,10 +339,34 @@ function buildTableList() {
   if (!currentTable && names.length > 0) selectTable(names[0]);
 }
 
+function toggleTableGroup(header) {
+  const items = header.nextElementSibling;
+  const arrow = header.querySelector('.group-arrow');
+  if (items.style.display === 'none') {
+    items.style.display = '';
+    arrow.textContent = '▼';
+  } else {
+    items.style.display = 'none';
+    arrow.textContent = '▶';
+  }
+}
+
 function filterTableList() {
   const q = document.getElementById('tableSearch').value.toLowerCase();
-  document.querySelectorAll('.table-item').forEach(el => {
-    el.style.display = el.textContent.toLowerCase().includes(q) ? '' : 'none';
+  document.querySelectorAll('.table-group').forEach(group => {
+    const items = group.querySelectorAll('.table-item');
+    let anyVisible = false;
+    items.forEach(el => {
+      const match = el.textContent.toLowerCase().includes(q);
+      el.style.display = match ? '' : 'none';
+      if (match) anyVisible = true;
+    });
+    group.style.display = anyVisible ? '' : 'none';
+    // Auto-expand groups when searching
+    if (q && anyVisible) {
+      group.querySelector('.table-group-items').style.display = '';
+      group.querySelector('.group-arrow').textContent = '▼';
+    }
   });
 }
 
@@ -338,9 +430,15 @@ function applyFilters() {
 
 function renderEntries() {
   const container = document.getElementById('editorEntries');
-  const empty = document.getElementById('emptyState');
+  let empty = document.getElementById('emptyState');
 
   if (filteredEntries.length === 0) {
+    if (!empty) {
+      empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.id = 'emptyState';
+      empty.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><p>اختر جدولاً من القائمة أو حمّل ملفات BDAT</p>';
+    }
     container.innerHTML = '';
     container.appendChild(empty);
     empty.style.display = '';
@@ -349,7 +447,7 @@ function renderEntries() {
     return;
   }
 
-  empty.style.display = 'none';
+  if (empty) empty.style.display = 'none';
   const start = currentPage * pageSize;
   const end = Math.min(start + pageSize, filteredEntries.length);
   const page = filteredEntries.slice(start, end);
@@ -461,12 +559,12 @@ function onTranslationInput(textarea, key, idx) {
       counter.className = 'char-counter' + (trBytes > origBytes * 3 ? ' over' : (trBytes > origBytes * 2 ? ' warn' : ''));
     }
     // Update status dot
-    const row = textarea.closest('.entry-row');
+    const row = textarea.closest('.entry-card');
     if (row) {
       const st = text ? 'translated' : 'untranslated';
-      row.className = `entry-row status-${st}`;
-      const dot = row.querySelector('.entry-status-dot');
-      if (dot) dot.className = `entry-status-dot ${st}`;
+      row.className = `entry-card status-${st}`;
+      const dot = row.querySelector('.status-indicator');
+      if (dot) dot.className = `status-indicator ${st}`;
     }
   }
 
@@ -509,11 +607,11 @@ function cycleStatus(key, idx) {
   translator.statuses[key] = next;
   translator._autoSave();
 
-  const row = document.querySelector(`.entry-row[data-key="${key}"]`);
+  const row = document.querySelector(`.entry-card[data-key="${key}"]`);
   if (row) {
-    row.className = `entry-row status-${next}`;
-    const dot = row.querySelector('.entry-status-dot');
-    if (dot) dot.className = `entry-status-dot ${next}`;
+    row.className = `entry-card status-${next}`;
+    const dot = row.querySelector('.status-indicator');
+    if (dot) dot.className = `status-indicator ${next}`;
   }
   updateStats();
 }
@@ -521,7 +619,7 @@ function cycleStatus(key, idx) {
 function copyOriginal(key, idx) {
   const entry = filteredEntries[idx];
   if (!entry) return;
-  const ta = document.querySelector(`.entry-row[data-key="${key}"] textarea`);
+  const ta = document.querySelector(`.entry-card[data-key="${key}"] textarea`);
   if (ta) {
     ta.value = entry.original;
     onTranslationInput(ta, key, idx);
@@ -535,22 +633,39 @@ function copyOriginal(key, idx) {
 async function aiTranslateSingle(key, idx) {
   const entry = filteredEntries[idx];
   if (!entry) return;
-  const btn = document.querySelector(`.entry-row[data-key="${key}"] .ai-btn`);
-  if (btn) btn.style.opacity = '.3';
+  const card = document.querySelector(`.entry-card[data-key="${key}"]`);
+  const btn = card?.querySelector('.action-ai');
+  if (btn) { btn.style.opacity = '.3'; btn.style.pointerEvents = 'none'; }
 
+  toast('جاري الترجمة...', 'info');
   const result = await translator.translateSingle(entry.original);
   if (result) {
+    entry.translation = result;
+    entry.status = 'translated';
     translator.setTranslation(entry.table, entry.rowIndex, entry.column, result);
-    const ta = document.querySelector(`.entry-row[data-key="${key}"] textarea`);
-    if (ta) ta.value = result;
     translator.addToMemory(entry.original, result);
+    // Update UI directly
+    const ta = card?.querySelector('textarea');
+    if (ta) ta.value = result;
+    // Update byte counter
+    const byteEl = card?.querySelector('.entry-translation-section .byte-info');
+    if (byteEl) {
+      const trBytes = new TextEncoder().encode(result).length;
+      byteEl.textContent = trBytes + 'B';
+    }
+    // Update status
+    if (card) {
+      card.className = `entry-card status-translated`;
+      const dot = card.querySelector('.status-indicator');
+      if (dot) dot.className = 'status-indicator translated';
+    }
     updateStats();
     updateProgress();
-    toast('تمت الترجمة', 'success');
+    toast('تمت الترجمة بنجاح', 'success');
   } else {
-    toast('فشلت الترجمة', 'error');
+    toast('فشلت الترجمة — جرب محرك آخر من الإعدادات', 'error');
   }
-  if (btn) btn.style.opacity = '';
+  if (btn) { btn.style.opacity = ''; btn.style.pointerEvents = ''; }
 }
 
 async function aiTranslateAll() {
@@ -720,7 +835,7 @@ function jumpToEntry(tableName, rowIndex) {
     currentPage = Math.floor(idx / pageSize);
     renderEntries();
     setTimeout(() => {
-      const row = document.querySelector(`.entry-row[data-idx="${idx}"]`);
+      const row = document.querySelector(`.entry-card[data-idx="${idx}"]`);
       if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 100);
   }
@@ -1066,11 +1181,84 @@ function toast(message, type = 'info', duration = 3000) {
 // ══════════════════════════════════════════
 
 function saveSettings() {
+  translator.aiProvider = document.getElementById('aiProvider').value;
+  translator.aiDelay = parseInt(document.getElementById('aiDelay').value) || 600;
+  translator.customApiKey = document.getElementById('customApiKey').value;
+  translator.customApiUrl = document.getElementById('customApiUrl').value;
+  translator.customApiModel = document.getElementById('customApiModel').value;
+  translator.preserveTags = document.getElementById('preserveTags').checked;
+  translator.autoGlossary = document.getElementById('autoGlossary').checked;
+  translator.retryCount = parseInt(document.getElementById('retryCount').value) || 2;
+  pageSize = parseInt(document.getElementById('pageSize').value) || 50;
+
   try {
     localStorage.setItem('xc2_settings', JSON.stringify({
-      pageSize, aiProvider: translator.aiProvider, aiDelay: translator.aiDelay,
+      pageSize,
+      aiProvider: translator.aiProvider,
+      aiDelay: translator.aiDelay,
+      customApiKey: translator.customApiKey,
+      customApiUrl: translator.customApiUrl,
+      customApiModel: translator.customApiModel,
+      preserveTags: translator.preserveTags,
+      autoGlossary: translator.autoGlossary,
+      retryCount: translator.retryCount,
       theme: isDarkTheme ? 'dark' : 'light'
     }));
+  } catch {}
+}
+
+function onProviderChange() {
+  const provider = document.getElementById('aiProvider').value;
+  const apiSection = document.getElementById('apiKeySection');
+  apiSection.style.display = (provider === 'openai' || provider === 'custom') ? '' : 'none';
+
+  const names = { google: 'Google', mymemory: 'MyMemory', libre: 'Libre', lingva: 'Lingva', openai: 'GPT', custom: 'Custom' };
+  const badge = document.getElementById('providerBadge');
+  if (badge) badge.textContent = names[provider] || provider;
+
+  saveSettings();
+}
+
+function loadSettingsUI() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('xc2_settings') || '{}');
+    if (saved.aiProvider) {
+      translator.aiProvider = saved.aiProvider;
+      document.getElementById('aiProvider').value = saved.aiProvider;
+    }
+    if (saved.aiDelay) {
+      translator.aiDelay = saved.aiDelay;
+      document.getElementById('aiDelay').value = saved.aiDelay;
+    }
+    if (saved.customApiKey) {
+      translator.customApiKey = saved.customApiKey;
+      document.getElementById('customApiKey').value = saved.customApiKey;
+    }
+    if (saved.customApiUrl) {
+      translator.customApiUrl = saved.customApiUrl;
+      document.getElementById('customApiUrl').value = saved.customApiUrl;
+    }
+    if (saved.customApiModel) {
+      translator.customApiModel = saved.customApiModel;
+      document.getElementById('customApiModel').value = saved.customApiModel;
+    }
+    if (saved.preserveTags !== undefined) {
+      translator.preserveTags = saved.preserveTags;
+      document.getElementById('preserveTags').checked = saved.preserveTags;
+    }
+    if (saved.autoGlossary !== undefined) {
+      translator.autoGlossary = saved.autoGlossary;
+      document.getElementById('autoGlossary').checked = saved.autoGlossary;
+    }
+    if (saved.retryCount !== undefined) {
+      translator.retryCount = saved.retryCount;
+      document.getElementById('retryCount').value = saved.retryCount;
+    }
+    if (saved.pageSize) {
+      pageSize = saved.pageSize;
+      document.getElementById('pageSize').value = saved.pageSize;
+    }
+    onProviderChange();
   } catch {}
 }
 

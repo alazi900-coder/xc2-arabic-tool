@@ -8,8 +8,15 @@ class TranslatorEngine {
     this.memory = new Map();
     this.translations = {};
     this.statuses = {};
-    this.aiProvider = 'mymemory';
-    this.aiDelay = 1200;
+    this.aiProvider = 'google';
+    this.aiDelay = 600;
+    this.customApiUrl = '';
+    this.customApiKey = '';
+    this.customApiModel = '';
+    this.preserveTags = true;
+    this.autoGlossary = true;
+    this.batchSize = 5;
+    this.retryCount = 2;
     this._loadFromStorage();
   }
 
@@ -165,47 +172,168 @@ class TranslatorEngine {
   //  AI TRANSLATION
   // ══════════════════════════════════════════
 
+  getAvailableProviders() {
+    return [
+      { id: 'google', name: 'Google Translate', desc: 'مجاني — جودة عالية', free: true },
+      { id: 'mymemory', name: 'MyMemory', desc: 'مجاني — ذاكرة ترجمة عالمية', free: true },
+      { id: 'libre', name: 'LibreTranslate', desc: 'مجاني — مفتوح المصدر', free: true },
+      { id: 'lingva', name: 'Lingva Translate', desc: 'مجاني — بديل Google', free: true },
+      { id: 'openai', name: 'OpenAI (GPT)', desc: 'مفتاح API مطلوب — أفضل جودة', free: false },
+      { id: 'custom', name: 'API مخصص', desc: 'أي API متوافق مع OpenAI', free: false },
+    ];
+  }
+
+  _extractTags(text) {
+    const tags = [];
+    let idx = 0;
+    const cleaned = text.replace(/\[(\w+):[^\]]*\]/g, (match, tag, offset) => {
+      const placeholder = `{{TAG${idx}}}`;
+      tags.push({ placeholder, original: match, index: idx });
+      idx++;
+      return placeholder;
+    });
+    return { cleaned, tags };
+  }
+
+  _restoreTags(text, tags) {
+    let result = text;
+    for (const tag of tags) {
+      result = result.replace(tag.placeholder, tag.original);
+    }
+    return result;
+  }
+
+  _postProcess(translated, original) {
+    if (!translated) return '';
+    let result = translated;
+
+    // Fix common Arabic translation issues
+    result = result.replace(/\s+([.!?،؟])/g, '$1');
+    result = result.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+
+    // Ensure newlines match original pattern
+    const origNewlines = (original.match(/\n/g) || []).length;
+    const transNewlines = (result.match(/\n/g) || []).length;
+    if (origNewlines > 0 && transNewlines === 0 && result.length > 60) {
+      const words = result.split(' ');
+      const mid = Math.floor(words.length / 2);
+      result = words.slice(0, mid).join(' ') + '\n' + words.slice(mid).join(' ');
+    }
+
+    // Apply glossary if enabled
+    if (this.autoGlossary) {
+      result = this.applyGlossary(result);
+    }
+
+    return result;
+  }
+
   async translateSingle(text) {
     if (!text || !text.trim()) return '';
+
+    // Extract game tags to preserve them
+    let processText = text;
+    let tags = [];
+    if (this.preserveTags) {
+      const extracted = this._extractTags(text);
+      processText = extracted.cleaned;
+      tags = extracted.tags;
+    }
+
+    // Strip if only tags remain
+    if (!processText.replace(/\{\{TAG\d+\}\}/g, '').trim()) {
+      return text; // Nothing to translate, return original
+    }
+
     try {
-      let translated;
-      if (this.aiProvider === 'mymemory') {
-        translated = await this._translateMyMemory(text);
-      } else {
-        translated = await this._translateLibre(text);
+      let translated = '';
+      for (let attempt = 0; attempt <= this.retryCount; attempt++) {
+        try {
+          translated = await this._callProvider(processText);
+          if (translated) break;
+        } catch (e) {
+          if (attempt < this.retryCount) await this._sleep(1000 * (attempt + 1));
+          else throw e;
+        }
       }
-      return translated ? this.applyGlossary(translated) : '';
+
+      if (!translated) return '';
+
+      // Restore tags
+      if (this.preserveTags && tags.length > 0) {
+        translated = this._restoreTags(translated, tags);
+      }
+
+      // Post-process
+      return this._postProcess(translated, text);
     } catch (e) {
       console.error('Translation error:', e);
       return '';
     }
   }
 
+  async _callProvider(text) {
+    switch (this.aiProvider) {
+      case 'google': return this._translateGoogle(text);
+      case 'mymemory': return this._translateMyMemory(text);
+      case 'libre': return this._translateLibre(text);
+      case 'lingva': return this._translateLingva(text);
+      case 'openai': return this._translateOpenAI(text);
+      case 'custom': return this._translateCustom(text);
+      default: return this._translateGoogle(text);
+    }
+  }
+
   async translateBatch(entries, onProgress) {
     let done = 0;
+    let errors = 0;
+    const maxErrors = 10;
+
     for (const entry of entries) {
       if (entry.translation && entry.status !== 'untranslated') { done++; continue; }
+      if (errors >= maxErrors) {
+        console.warn('Too many errors, stopping batch');
+        break;
+      }
 
-      // Check memory first
-      const memMatch = this.findSimilar(entry.original, 0.95);
-      if (memMatch.length > 0 && memMatch[0].similarity >= 0.95) {
+      // Check memory first (exact and fuzzy match)
+      const memMatch = this.findSimilar(entry.original, 0.92);
+      if (memMatch.length > 0 && memMatch[0].similarity >= 0.92) {
         entry.translation = memMatch[0].translation;
         entry.status = 'translated';
         this.setTranslation(entry.table, entry.rowIndex, entry.column, entry.translation, 'translated');
+        done++;
+        if (onProgress) onProgress(done, entries.length);
+        continue;
+      }
+
+      const result = await this.translateSingle(entry.original);
+      if (result) {
+        entry.translation = result;
+        entry.status = 'translated';
+        this.setTranslation(entry.table, entry.rowIndex, entry.column, result, 'translated');
+        this.addToMemory(entry.original, result);
+        errors = 0; // Reset error count on success
       } else {
-        const result = await this.translateSingle(entry.original);
-        if (result) {
-          entry.translation = result;
-          entry.status = 'translated';
-          this.setTranslation(entry.table, entry.rowIndex, entry.column, result, 'translated');
-          this.addToMemory(entry.original, result);
-        }
+        errors++;
       }
       done++;
       if (onProgress) onProgress(done, entries.length);
       await this._sleep(this.aiDelay);
     }
     return done;
+  }
+
+  // ── Translation Providers ──
+
+  async _translateGoogle(text) {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data && data[0]) {
+      return data[0].map(s => s[0]).filter(Boolean).join('');
+    }
+    return '';
   }
 
   async _translateMyMemory(text) {
@@ -220,13 +348,89 @@ class TranslatorEngine {
   }
 
   async _translateLibre(text) {
-    const res = await fetch('https://libretranslate.de/translate', {
+    const urls = [
+      'https://libretranslate.de/translate',
+      'https://translate.argosopentech.com/translate',
+      'https://lt.vern.cc/translate'
+    ];
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ q: text, source: 'en', target: 'ar' })
+        });
+        const data = await res.json();
+        if (data?.translatedText) return data.translatedText;
+      } catch {}
+    }
+    return '';
+  }
+
+  async _translateLingva(text) {
+    const urls = [
+      `https://lingva.ml/api/v1/en/ar/${encodeURIComponent(text)}`,
+      `https://lingva.thedaviddelta.com/api/v1/en/ar/${encodeURIComponent(text)}`
+    ];
+    for (const url of urls) {
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data?.translation) return data.translation;
+      } catch {}
+    }
+    return '';
+  }
+
+  async _translateOpenAI(text) {
+    if (!this.customApiKey) return '';
+    const url = this.customApiUrl || 'https://api.openai.com/v1/chat/completions';
+    const model = this.customApiModel || 'gpt-4o-mini';
+    const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q: text, source: 'en', target: 'ar' })
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${this.customApiKey}`
+      },
+      body: JSON.stringify({
+        model: model,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are translating a JRPG game (Xenoblade Chronicles 2) from English to Arabic. Keep game tags like [XENO:...], [System:...], [ML:...] unchanged. Translate naturally for Arabic gamers. Keep the same line breaks. Return ONLY the translation.'
+          },
+          { role: 'user', content: text }
+        ],
+        temperature: 0.3,
+        max_tokens: 1000
+      })
     });
     const data = await res.json();
-    return data?.translatedText || '';
+    return data?.choices?.[0]?.message?.content?.trim() || '';
+  }
+
+  async _translateCustom(text) {
+    if (!this.customApiUrl) return '';
+    const res = await fetch(this.customApiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(this.customApiKey ? { 'Authorization': `Bearer ${this.customApiKey}` } : {})
+      },
+      body: JSON.stringify({
+        model: this.customApiModel || 'default',
+        messages: [
+          {
+            role: 'system',
+            content: 'Translate from English to Arabic. This is a JRPG game (Xenoblade Chronicles 2). Keep game tags unchanged. Return ONLY the translation.'
+          },
+          { role: 'user', content: text }
+        ],
+        temperature: 0.3
+      })
+    });
+    const data = await res.json();
+    return data?.choices?.[0]?.message?.content?.trim() || '';
   }
 
   // ══════════════════════════════════════════
@@ -391,6 +595,30 @@ class TranslatorEngine {
         this._autoSave();
         return count;
       }
+      // JSON object — key: value pairs
+      if (typeof data === 'object' && !Array.isArray(data)) {
+        let count = 0;
+        for (const [extKey, value] of Object.entries(data)) {
+          if (!value || typeof value !== 'string') continue;
+          let internalKey = null;
+          if (extKey.startsWith('bdat-bin:')) {
+            const parts = extKey.split(':');
+            if (parts.length >= 5) internalKey = `${parts[2]}:${parts[3]}:${parts[4]}`;
+          } else if (extKey.split(':').length === 3) {
+            internalKey = extKey;
+          } else if (extKey.split(':').length >= 4) {
+            const parts = extKey.split(':');
+            internalKey = `${parts[0]}:${parts[1]}:${parts[2]}`;
+          }
+          if (internalKey && value.trim()) {
+            this.translations[internalKey] = value;
+            this.statuses[internalKey] = 'translated';
+            count++;
+          }
+        }
+        this._autoSave();
+        return count;
+      }
     } catch {}
 
     // Try TSV/CSV (key\ttranslation or key,translation)
@@ -487,6 +715,42 @@ class TranslatorEngine {
           if (key && tr) {
             this.translations[key] = tr;
             this.statuses[key] = item.status || 'translated';
+            count++;
+          }
+        }
+        this._autoSave();
+        return count;
+      }
+      // JSON object — supports multiple key formats
+      if (typeof data === 'object' && !Array.isArray(data)) {
+        let count = 0;
+        for (const [extKey, value] of Object.entries(data)) {
+          if (!value || typeof value !== 'string') continue;
+          let internalKey = null;
+
+          // Format: "bdat-bin:filename:table:rowIndex:column:subIndex"
+          if (extKey.startsWith('bdat-bin:')) {
+            const parts = extKey.split(':');
+            if (parts.length >= 5) {
+              const table = parts[2];
+              const rowIndex = parts[3];
+              const column = parts[4];
+              internalKey = `${table}:${rowIndex}:${column}`;
+            }
+          }
+          // Format: "table:rowIndex:column" (already internal)
+          else if (extKey.split(':').length === 3) {
+            internalKey = extKey;
+          }
+          // Format: "table:rowIndex:column:extra" (4 parts, skip extra)
+          else if (extKey.split(':').length >= 4) {
+            const parts = extKey.split(':');
+            internalKey = `${parts[0]}:${parts[1]}:${parts[2]}`;
+          }
+
+          if (internalKey && value.trim()) {
+            this.translations[internalKey] = value;
+            this.statuses[internalKey] = 'translated';
             count++;
           }
         }
